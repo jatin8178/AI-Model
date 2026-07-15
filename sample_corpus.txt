@@ -1,0 +1,14 @@
+Artificial intelligence is a way for machines to learn patterns from examples.
+A language model studies text and predicts what symbol may come next.
+Small models can still show the basic idea: observe, count, choose, and create.
+
+When a model reads many sentences, it builds a memory of nearby characters.
+Those memories become probabilities. The program can then generate new text by
+walking from one character to another, guided by what it learned.
+
+This tiny project is simple on purpose. It is not a chatbot and it does not
+understand the world, but it demonstrates the core rhythm of machine learning:
+train on data, save the model, and use the model to make predictions.
+
+Code is a language for ideas. Data is a language for experience. A model learns
+from both and turns patterns into something new.

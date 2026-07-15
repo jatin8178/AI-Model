@@ -1,0 +1,1551 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tiny AI Language Model</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7fb;
+        --panel: #ffffff;
+        --ink: #171923;
+        --muted: #5c6578;
+        --line: #d8deea;
+        --primary: #126a7a;
+        --primary-dark: #0d5260;
+        --accent: #b84a62;
+        --soft: #e8f4f6;
+        --warn: #f3ecda;
+        --liquid-a: rgba(18, 106, 122, 0.18);
+        --liquid-b: rgba(184, 74, 98, 0.16);
+        --liquid-c: rgba(245, 185, 92, 0.16);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
+        background:
+          linear-gradient(120deg, rgba(18, 106, 122, 0.08), transparent 34%),
+          linear-gradient(245deg, rgba(184, 74, 98, 0.08), transparent 38%),
+          var(--bg);
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      body::before {
+        position: fixed;
+        inset: -18% -10% auto;
+        z-index: -1;
+        height: 440px;
+        content: "";
+        background:
+          linear-gradient(90deg, transparent 0 8%, var(--liquid-a) 18%, transparent 35% 45%, var(--liquid-b) 60%, transparent 76%),
+          linear-gradient(130deg, var(--liquid-c), transparent 42%, var(--liquid-a));
+        filter: blur(22px);
+        opacity: 0.9;
+        transform: skewY(-6deg);
+        animation: liquidFlow 12s ease-in-out infinite alternate;
+      }
+
+      @keyframes liquidFlow {
+        from {
+          transform: translateX(-4%) skewY(-6deg);
+        }
+
+        to {
+          transform: translateX(4%) skewY(-2deg);
+        }
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        align-items: end;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 6vw, 4.5rem);
+        line-height: 0.95;
+        letter-spacing: 0;
+      }
+
+      header p {
+        max-width: 420px;
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+        gap: 18px;
+        margin-top: 18px;
+      }
+
+      .panel {
+        position: relative;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px;
+        box-shadow: 0 16px 42px rgba(21, 28, 43, 0.07);
+      }
+
+      .panel::before {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        content: "";
+        background:
+          linear-gradient(115deg, rgba(255, 255, 255, 0.55), transparent 34%),
+          linear-gradient(255deg, rgba(18, 106, 122, 0.08), transparent 42%);
+      }
+
+      .panel > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .panel h2 {
+        margin: 0 0 12px;
+        font-size: 1rem;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--muted);
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+
+      textarea,
+      input,
+      select,
+      output {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--ink);
+        background: #fff;
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 355px;
+        resize: vertical;
+        padding: 12px;
+        line-height: 1.5;
+      }
+
+      input,
+      select {
+        min-height: 42px;
+        padding: 0 11px;
+      }
+
+      output {
+        display: block;
+        min-height: 275px;
+        padding: 12px;
+        white-space: pre-wrap;
+        line-height: 1.55;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 14px 0;
+      }
+
+      .full {
+        grid-column: 1 / -1;
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .button-row.spaced {
+        margin-top: 10px;
+      }
+
+      .seed-tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .ask-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      button {
+        min-height: 42px;
+        border: 0;
+        border-radius: 6px;
+        padding: 0 15px;
+        background:
+          linear-gradient(135deg, rgba(255, 255, 255, 0.14), transparent),
+          var(--primary);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--primary-dark);
+      }
+
+      button.secondary {
+        background: var(--soft);
+        color: var(--primary-dark);
+      }
+
+      button.secondary:hover {
+        background: #d4eaee;
+      }
+
+      .tool-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .tool-block {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        background: #fbfbfd;
+      }
+
+      .tool-block h3 {
+        margin: 0 0 10px;
+        font-size: 0.95rem;
+      }
+
+      .mini-output {
+        min-height: 84px;
+        margin-top: 10px;
+        background: #fff;
+      }
+
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        color: var(--ink);
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+
+      .check-row input {
+        width: auto;
+        min-height: 0;
+      }
+
+      .calculator-pad {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .calculator-pad button {
+        min-height: 40px;
+        padding: 0 8px;
+      }
+
+      .calculator-pad button.operator {
+        background: var(--accent);
+      }
+
+      .calculator-pad button.utility {
+        background: var(--warn);
+        color: #4f3b13;
+      }
+
+      .calculator-pad button.wide {
+        grid-column: span 2;
+      }
+
+      .answer-mode {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .answer-mode button {
+        min-height: 36px;
+        padding: 0 10px;
+        background: var(--warn);
+        color: #4f3b13;
+      }
+
+      .answer-mode button.active {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .media-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .media-card {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+      }
+
+      .media-card img,
+      .media-card video {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        background: #eef1f6;
+      }
+
+      .media-info {
+        padding: 9px;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+
+      .media-info strong {
+        display: block;
+        overflow: hidden;
+        color: var(--ink);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .generator-preview {
+        display: grid;
+        grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.2fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .generated-frame {
+        display: grid;
+        min-height: 180px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        place-items: end start;
+        background:
+          linear-gradient(135deg, rgba(18, 106, 122, 0.82), rgba(184, 74, 98, 0.74)),
+          linear-gradient(45deg, #d9eef2, #f6e7ec);
+      }
+
+      .generated-frame span {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.88);
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .storyboard {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .shot-card {
+        min-height: 82px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px;
+        background: #fff;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+
+      .shot-card strong {
+        display: block;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .stat {
+        border-left: 3px solid var(--accent);
+        background: #fbfbfd;
+        padding: 10px;
+      }
+
+      .stat strong {
+        display: block;
+        font-size: 1.2rem;
+      }
+
+      .stat span,
+      .hint {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      @media (max-width: 820px) {
+        header,
+        .workspace {
+          grid-template-columns: 1fr;
+          display: grid;
+        }
+
+        .controls,
+        .stats,
+        .answer-mode,
+        .ask-bar,
+        .seed-tools,
+        .calculator-pad,
+        .generator-preview,
+        .storyboard {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Tiny AI<br>Language Model</h1>
+        <p>Train a character-level model in your browser, then generate new text from the patterns it learns.</p>
+      </header>
+
+      <section class="workspace" aria-label="Language model workspace">
+        <div class="panel">
+          <h2>Training Data</h2>
+          <label for="corpus">Text to learn from</label>
+          <textarea id="corpus">Artificial intelligence is a way for machines to learn patterns from examples.
+A language model studies text and predicts what symbol may come next.
+Small models can still show the basic idea: observe, count, choose, and create.
+
+When a model reads many sentences, it builds a memory of nearby characters.
+Those memories become probabilities. The program can then generate new text by walking from one character to another, guided by what it learned.
+
+Code is a language for ideas. Data is a language for experience. A model learns from both and turns patterns into something new.</textarea>
+        </div>
+
+        <div class="panel">
+          <h2>Model</h2>
+          <div class="stats">
+            <div class="stat">
+              <strong id="charCount">0</strong>
+              <span>characters</span>
+            </div>
+            <div class="stat">
+              <strong id="contextCount">0</strong>
+              <span>contexts</span>
+            </div>
+            <div class="stat">
+              <strong id="status">Idle</strong>
+              <span>status</span>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div>
+              <label for="order">Memory size</label>
+              <input id="order" type="number" min="1" max="8" value="4">
+            </div>
+            <div>
+              <label for="length">Output length</label>
+              <input id="length" type="number" min="50" max="2000" value="500">
+            </div>
+            <div class="full">
+              <label for="seed">Seed text</label>
+              <input id="seed" value="AI">
+              <div class="seed-tools">
+                <select id="seedPreset" aria-label="Seed preset">
+                  <option value="">Choose seed option</option>
+                  <option value="AI">AI</option>
+                  <option value="Once upon a time">Story starter</option>
+                  <option value="Question:">Question</option>
+                  <option value="Code">Code</option>
+                  <option value="The model">Model topic</option>
+                  <option value="random">Random from training</option>
+                  <option value="start">Start of training text</option>
+                  <option value="empty">No seed</option>
+                </select>
+                <button class="secondary" id="randomSeedButton" type="button">Random</button>
+                <button class="secondary" id="clearSeedButton" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button id="trainButton">Train Model</button>
+            <button class="secondary" id="generateButton">Generate</button>
+          </div>
+          <p class="hint">Lower memory is more surprising. Higher memory follows the training text more closely.</p>
+        </div>
+
+        <div class="panel full">
+          <h2>Extra Capabilities</h2>
+          <div class="tool-grid">
+            <div class="tool-block">
+              <h3>Calculation</h3>
+              <label for="calculationInput">Math expression</label>
+              <input id="calculationInput" value="(25 * 4) + sqrt(144) / 3">
+              <label class="check-row" for="stepCalculation">
+                <input id="stepCalculation" type="checkbox">
+                Step by step answer
+              </label>
+              <div class="calculator-pad" aria-label="Calculator keypad">
+                <button class="utility" data-calc-action="clear-entry" type="button">CE</button>
+                <button class="utility" data-calc-action="backspace" type="button">Back</button>
+                <button class="utility" data-calc-token="(" type="button">(</button>
+                <button class="utility" data-calc-token=")" type="button">)</button>
+                <button data-calc-token="7" type="button">7</button>
+                <button data-calc-token="8" type="button">8</button>
+                <button data-calc-token="9" type="button">9</button>
+                <button class="operator" data-calc-token="/" type="button">/</button>
+                <button data-calc-token="4" type="button">4</button>
+                <button data-calc-token="5" type="button">5</button>
+                <button data-calc-token="6" type="button">6</button>
+                <button class="operator" data-calc-token="*" type="button">*</button>
+                <button data-calc-token="1" type="button">1</button>
+                <button data-calc-token="2" type="button">2</button>
+                <button data-calc-token="3" type="button">3</button>
+                <button class="operator" data-calc-token="-" type="button">-</button>
+                <button data-calc-token="0" type="button">0</button>
+                <button data-calc-token="." type="button">.</button>
+                <button class="operator" data-calc-token="^" type="button">^</button>
+                <button class="operator" data-calc-token="+" type="button">+</button>
+                <button class="utility" data-calc-token="sqrt(" type="button">sqrt</button>
+                <button class="utility" data-calc-token="abs(" type="button">abs</button>
+                <button class="utility" data-calc-token="pi" type="button">pi</button>
+                <button class="utility" data-calc-token="%" type="button">%</button>
+                <button class="wide" data-calc-action="equals" type="button">=</button>
+                <button class="utility wide" data-calc-token=", " type="button">Comma</button>
+              </div>
+              <div class="button-row spaced">
+                <button id="calculateButton">Calculate</button>
+                <button class="secondary" id="clearCalculationButton">Clear</button>
+              </div>
+              <output class="mini-output" id="calculationResult">Type a calculation with +, -, *, /, %, powers, parentheses, sqrt(), abs(), round(), min(), or max().</output>
+            </div>
+
+            <div class="tool-block">
+              <h3>Question & Answer Mode</h3>
+              <label for="questionInput">Ask anything about the model text</label>
+              <div class="ask-bar">
+                <input id="questionInput" value="Explain what this model does">
+                <button id="answerButton" type="button">Ask</button>
+              </div>
+              <div class="controls">
+                <div>
+                  <label for="qaStyle">Answer style</label>
+                  <select id="qaStyle">
+                    <option value="assistant">Assistant style</option>
+                    <option value="direct">Direct answer</option>
+                    <option value="summary">Summary</option>
+                    <option value="steps">Step by step</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="qaSource">Answer source</label>
+                  <select id="qaSource">
+                    <option value="all">Training + generated text</option>
+                    <option value="training">Training text only</option>
+                    <option value="generated">Generated text only</option>
+                  </select>
+                </div>
+              </div>
+              <output class="mini-output" id="answerResult">Ask a question. The answer uses your selected local text source.</output>
+            </div>
+
+            <div class="tool-block">
+              <h3>Photo & Video Upload</h3>
+              <label for="mediaUpload">Select photos or videos</label>
+              <input id="mediaUpload" type="file" accept="image/*,video/*" multiple>
+              <div class="ask-bar">
+                <input id="mediaAskInput" placeholder="Ask about uploaded photos or videos">
+                <button id="mediaAskButton" type="button">Ask</button>
+              </div>
+              <div class="button-row spaced">
+                <button class="secondary" id="clearMediaButton" type="button">Clear Media</button>
+              </div>
+              <output class="mini-output" id="mediaStatus">No media selected yet.</output>
+              <div class="media-grid" id="mediaPreview" aria-label="Uploaded media preview"></div>
+            </div>
+
+            <div class="tool-block">
+              <h3>Photo & Video Generator</h3>
+              <label for="visualPrompt">Describe what you want</label>
+              <input id="visualPrompt" value="A futuristic study desk with an AI assistant screen">
+              <div class="controls">
+                <div>
+                  <label for="visualType">Output type</label>
+                  <select id="visualType">
+                    <option value="both">Photo and video</option>
+                    <option value="photo">Photo only</option>
+                    <option value="video">Video only</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="visualStyle">Style</label>
+                  <select id="visualStyle">
+                    <option value="cinematic">Cinematic</option>
+                    <option value="realistic">Realistic</option>
+                    <option value="product">Product</option>
+                    <option value="social">Social media</option>
+                  </select>
+                </div>
+              </div>
+              <div class="button-row">
+                <button id="generateVisualButton" type="button">Generate Details</button>
+                <button class="secondary" id="clearVisualButton" type="button">Clear</button>
+              </div>
+              <div class="generator-preview">
+                <div class="generated-frame" id="generatedFrame">
+                  <span>Generated preview will appear here.</span>
+                </div>
+                <div class="storyboard" id="storyboardPreview" aria-label="Generated video storyboard"></div>
+              </div>
+              <output class="mini-output" id="visualDetails">Enter an idea to generate photo prompts, video storyboard, camera notes, lighting, and details.</output>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel full">
+          <h2>Generated Text</h2>
+          <output id="result">Train the model, then generate text.</output>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const corpusInput = document.querySelector("#corpus");
+      const orderInput = document.querySelector("#order");
+      const lengthInput = document.querySelector("#length");
+      const seedInput = document.querySelector("#seed");
+      const seedPreset = document.querySelector("#seedPreset");
+      const randomSeedButton = document.querySelector("#randomSeedButton");
+      const clearSeedButton = document.querySelector("#clearSeedButton");
+      const trainButton = document.querySelector("#trainButton");
+      const generateButton = document.querySelector("#generateButton");
+      const result = document.querySelector("#result");
+      const charCount = document.querySelector("#charCount");
+      const contextCount = document.querySelector("#contextCount");
+      const statusText = document.querySelector("#status");
+      const calculationInput = document.querySelector("#calculationInput");
+      const stepCalculation = document.querySelector("#stepCalculation");
+      const calculateButton = document.querySelector("#calculateButton");
+      const clearCalculationButton = document.querySelector("#clearCalculationButton");
+      const calculationResult = document.querySelector("#calculationResult");
+      const calculatorButtons = document.querySelectorAll("[data-calc-token], [data-calc-action]");
+      const questionInput = document.querySelector("#questionInput");
+      const answerButton = document.querySelector("#answerButton");
+      const qaStyle = document.querySelector("#qaStyle");
+      const qaSource = document.querySelector("#qaSource");
+      const answerResult = document.querySelector("#answerResult");
+      const mediaUpload = document.querySelector("#mediaUpload");
+      const mediaAskInput = document.querySelector("#mediaAskInput");
+      const mediaAskButton = document.querySelector("#mediaAskButton");
+      const clearMediaButton = document.querySelector("#clearMediaButton");
+      const mediaStatus = document.querySelector("#mediaStatus");
+      const mediaPreview = document.querySelector("#mediaPreview");
+      const visualPrompt = document.querySelector("#visualPrompt");
+      const visualType = document.querySelector("#visualType");
+      const visualStyle = document.querySelector("#visualStyle");
+      const generateVisualButton = document.querySelector("#generateVisualButton");
+      const clearVisualButton = document.querySelector("#clearVisualButton");
+      const generatedFrame = document.querySelector("#generatedFrame");
+      const storyboardPreview = document.querySelector("#storyboardPreview");
+      const visualDetails = document.querySelector("#visualDetails");
+
+      let model = null;
+      let mediaUrls = [];
+
+      function normalize(text) {
+        return text.replace(/\s+/g, " ").trim();
+      }
+
+      function train(text, order) {
+        const cleanText = normalize(text);
+        if (cleanText.length <= order) {
+          throw new Error("Add more training text or lower the memory size.");
+        }
+
+        const transitions = new Map();
+        const starts = [];
+
+        for (let index = 0; index < cleanText.length - order; index += 1) {
+          const context = cleanText.slice(index, index + order);
+          const next = cleanText[index + order];
+
+          if (index === 0 || ".!?".includes(cleanText[index - 1])) {
+            starts.push(context);
+          }
+
+          if (!transitions.has(context)) {
+            transitions.set(context, new Map());
+          }
+
+          const counts = transitions.get(context);
+          counts.set(next, (counts.get(next) || 0) + 1);
+        }
+
+        return {
+          order,
+          starts: starts.length ? starts : [cleanText.slice(0, order)],
+          transitions,
+          characters: cleanText.length
+        };
+      }
+
+      function weightedChoice(counts) {
+        const entries = Array.from(counts.entries());
+        const total = entries.reduce((sum, entry) => sum + entry[1], 0);
+        let target = Math.floor(Math.random() * total) + 1;
+
+        for (const [char, count] of entries) {
+          target -= count;
+          if (target <= 0) {
+            return char;
+          }
+        }
+
+        return entries[entries.length - 1][0];
+      }
+
+      function pickContext(seed) {
+        if (!seed) {
+          return model.starts[Math.floor(Math.random() * model.starts.length)];
+        }
+
+        const direct = seed.slice(-model.order).padStart(model.order, " ");
+        if (model.transitions.has(direct)) {
+          return direct;
+        }
+
+        const last = seed.slice(-1).toLowerCase();
+        const matches = Array.from(model.transitions.keys()).filter((context) =>
+          context.toLowerCase().startsWith(last)
+        );
+
+        if (matches.length) {
+          return matches[Math.floor(Math.random() * matches.length)];
+        }
+
+        return model.starts[Math.floor(Math.random() * model.starts.length)];
+      }
+
+      function generate(length, seed) {
+        let context = pickContext(seed);
+        let output = seed || context;
+
+        while (output.length < length) {
+          const counts = model.transitions.get(context);
+          if (!counts) {
+            context = model.starts[Math.floor(Math.random() * model.starts.length)];
+            output += " " + context;
+            continue;
+          }
+
+          const next = weightedChoice(counts);
+          output += next;
+          context = (context + next).slice(-model.order);
+        }
+
+        return output.slice(0, length);
+      }
+
+      function randomSeedFromCorpus() {
+        const words = normalize(corpusInput.value).match(/[A-Za-z0-9]+/g) || [];
+        const usableWords = words.filter((word) => word.length > 2);
+        if (!usableWords.length) {
+          return "AI";
+        }
+
+        const start = Math.floor(Math.random() * usableWords.length);
+        return usableWords.slice(start, start + 3).join(" ");
+      }
+
+      function trainingStartSeed() {
+        return normalize(corpusInput.value).slice(0, Math.max(2, Number(orderInput.value)));
+      }
+
+      function applySeedPreset(value) {
+        if (!value) {
+          return;
+        }
+
+        if (value === "random") {
+          seedInput.value = randomSeedFromCorpus();
+          return;
+        }
+
+        if (value === "start") {
+          seedInput.value = trainingStartSeed();
+          return;
+        }
+
+        if (value === "empty") {
+          seedInput.value = "";
+          return;
+        }
+
+        seedInput.value = value;
+      }
+
+      function insertCalculationToken(token) {
+        const start = calculationInput.selectionStart ?? calculationInput.value.length;
+        const end = calculationInput.selectionEnd ?? calculationInput.value.length;
+        calculationInput.value = calculationInput.value.slice(0, start) + token + calculationInput.value.slice(end);
+        const nextPosition = start + token.length;
+        calculationInput.focus();
+        calculationInput.setSelectionRange(nextPosition, nextPosition);
+      }
+
+      function backspaceCalculation() {
+        const start = calculationInput.selectionStart ?? calculationInput.value.length;
+        const end = calculationInput.selectionEnd ?? calculationInput.value.length;
+
+        if (start !== end) {
+          calculationInput.value = calculationInput.value.slice(0, start) + calculationInput.value.slice(end);
+          calculationInput.setSelectionRange(start, start);
+          return;
+        }
+
+        if (start > 0) {
+          calculationInput.value = calculationInput.value.slice(0, start - 1) + calculationInput.value.slice(start);
+          calculationInput.setSelectionRange(start - 1, start - 1);
+        }
+
+        calculationInput.focus();
+      }
+
+      function tokenizeExpression(expression) {
+        const tokens = [];
+        let index = 0;
+
+        while (index < expression.length) {
+          const char = expression[index];
+
+          if (/\s/.test(char)) {
+            index += 1;
+            continue;
+          }
+
+          if (/[0-9.]/.test(char)) {
+            let value = "";
+            while (index < expression.length && /[0-9.]/.test(expression[index])) {
+              value += expression[index];
+              index += 1;
+            }
+            if (!/^\d*\.?\d+$/.test(value)) {
+              throw new Error("Invalid number: " + value);
+            }
+            tokens.push({ type: "number", value: Number(value) });
+            continue;
+          }
+
+          if (/[a-z]/i.test(char)) {
+            let name = "";
+            while (index < expression.length && /[a-z]/i.test(expression[index])) {
+              name += expression[index].toLowerCase();
+              index += 1;
+            }
+            tokens.push({ type: "name", value: name });
+            continue;
+          }
+
+          if ("+-*/%^(),".includes(char)) {
+            tokens.push({ type: char, value: char });
+            index += 1;
+            continue;
+          }
+
+          throw new Error("Unsupported character: " + char);
+        }
+
+        return tokens;
+      }
+
+      function formatNumber(value) {
+        return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(10)));
+      }
+
+      function evaluateExpression(expression, includeSteps = false) {
+        const tokens = tokenizeExpression(expression);
+        let position = 0;
+        const steps = [];
+        const functions = {
+          abs: Math.abs,
+          sqrt: Math.sqrt,
+          round: Math.round,
+          floor: Math.floor,
+          ceil: Math.ceil,
+          min: Math.min,
+          max: Math.max,
+        };
+
+        function peek() {
+          return tokens[position];
+        }
+
+        function consume(type) {
+          if (!peek() || peek().type !== type) {
+            throw new Error("Expected " + type);
+          }
+          position += 1;
+          return tokens[position - 1];
+        }
+
+        function parseExpression() {
+          let value = parseTerm();
+          while (peek() && ["+", "-"].includes(peek().type)) {
+            const operator = consume(peek().type).type;
+            const right = parseTerm();
+            const left = value;
+            value = operator === "+" ? left + right : left - right;
+            steps.push(`${formatNumber(left)} ${operator} ${formatNumber(right)} = ${formatNumber(value)}`);
+          }
+          return value;
+        }
+
+        function parseTerm() {
+          let value = parsePower();
+          while (peek() && ["*", "/", "%"].includes(peek().type)) {
+            const operator = consume(peek().type).type;
+            const right = parsePower();
+            if ((operator === "/" || operator === "%") && right === 0) {
+              throw new Error("Cannot divide by zero.");
+            }
+            const left = value;
+            if (operator === "*") value = left * right;
+            if (operator === "/") value = left / right;
+            if (operator === "%") value = left % right;
+            steps.push(`${formatNumber(left)} ${operator} ${formatNumber(right)} = ${formatNumber(value)}`);
+          }
+          return value;
+        }
+
+        function parsePower() {
+          let value = parseUnary();
+          if (peek() && peek().type === "^") {
+            consume("^");
+            const left = value;
+            const right = parsePower();
+            value = Math.pow(left, right);
+            steps.push(`${formatNumber(left)} ^ ${formatNumber(right)} = ${formatNumber(value)}`);
+          }
+          return value;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().type === "+") {
+            consume("+");
+            return parseUnary();
+          }
+          if (peek() && peek().type === "-") {
+            consume("-");
+            return -parseUnary();
+          }
+          return parsePrimary();
+        }
+
+        function parsePrimary() {
+          const token = peek();
+          if (!token) {
+            throw new Error("Expression ended too soon.");
+          }
+
+          if (token.type === "number") {
+            consume("number");
+            return token.value;
+          }
+
+          if (token.type === "(") {
+            consume("(");
+            const value = parseExpression();
+            consume(")");
+            return value;
+          }
+
+          if (token.type === "name") {
+            const name = consume("name").value;
+            if (name === "pi") return Math.PI;
+            if (name === "e") return Math.E;
+            if (!functions[name]) {
+              throw new Error("Unknown function: " + name);
+            }
+            consume("(");
+            const args = [];
+            if (!peek() || peek().type !== ")") {
+              args.push(parseExpression());
+              while (peek() && peek().type === ",") {
+                consume(",");
+                args.push(parseExpression());
+              }
+            }
+            consume(")");
+            const value = functions[name](...args);
+            if (!Number.isFinite(value)) {
+              throw new Error("The calculation produced an invalid result.");
+            }
+            steps.push(`${name}(${args.map(formatNumber).join(", ")}) = ${formatNumber(value)}`);
+            return value;
+          }
+
+          throw new Error("Unexpected token: " + token.value);
+        }
+
+        const value = parseExpression();
+        if (position < tokens.length) {
+          throw new Error("Unexpected input after: " + tokens[position].value);
+        }
+        if (!Number.isFinite(value)) {
+          throw new Error("The calculation produced an invalid result.");
+        }
+        return includeSteps ? { value, steps } : value;
+      }
+
+      function splitSentences(text) {
+        return normalize(text)
+          .split(/(?<=[.!?])\s+/)
+          .map((sentence) => sentence.trim())
+          .filter(Boolean);
+      }
+
+      function keywords(text) {
+        const stopWords = new Set([
+          "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "how",
+          "in", "is", "it", "of", "on", "or", "that", "the", "this", "to", "what",
+          "when", "where", "which", "with", "why", "does", "do", "can", "you"
+        ]);
+
+        return normalize(text)
+          .toLowerCase()
+          .match(/[a-z0-9]+/g)?.filter((word) => word.length > 2 && !stopWords.has(word)) || [];
+      }
+
+      function rankSentences(question, sourceText) {
+        const queryWords = keywords(question);
+        const sentences = splitSentences(sourceText);
+        const scored = sentences.map((sentence, index) => {
+          const sentenceWords = keywords(sentence);
+          const score = queryWords.reduce((total, word) => {
+            return total + sentenceWords.filter((item) => item === word).length;
+          }, 0) + Math.min(sentenceWords.length / 30, 1);
+          return { sentence, score, index };
+        });
+
+        return scored
+          .sort((a, b) => b.score - a.score || a.index - b.index)
+          .slice(0, 5)
+          .filter((item) => item.score > 0)
+          .sort((a, b) => a.index - b.index)
+          .map((item) => item.sentence);
+      }
+
+      function questionAnswerSource(source) {
+        if (source === "training") {
+          return corpusInput.value;
+        }
+
+        if (source === "generated") {
+          return result.textContent;
+        }
+
+        return `${corpusInput.value}\n${result.textContent}`;
+      }
+
+      function generateQuestionAnswer(question, sourceText, mode) {
+        const cleanQuestion = normalize(question);
+        const cleanSource = normalize(sourceText);
+        if (!cleanQuestion) {
+          throw new Error("Type a question first.");
+        }
+        if (!cleanSource) {
+          throw new Error("Add training text or generate text first.");
+        }
+
+        const evidence = rankSentences(cleanQuestion, cleanSource);
+        const fallback = splitSentences(cleanSource).slice(0, 3);
+        const selected = evidence.length ? evidence : fallback;
+
+        if (mode === "assistant") {
+          const mainIdea = selected[0] || cleanSource.slice(0, 160);
+          const details = selected.slice(1, 4);
+          const detailText = details.length
+            ? details.map((sentence) => `- ${sentence}`).join("\n")
+            : "- The available text is limited, so add more training data for a deeper answer.";
+
+          return [
+            `Here is the best answer I can build from your text:`,
+            "",
+            mainIdea,
+            "",
+            "Useful details:",
+            detailText,
+            "",
+            `Next step: refine your question or add more training text if you want a more specific answer.`
+          ].join("\n");
+        }
+
+        if (mode === "direct") {
+          const answer = selected[0] || cleanSource.slice(0, 160);
+          return `Answer: ${answer}`;
+        }
+
+        if (mode === "summary") {
+          return "Summary:\n" + selected.map((sentence) => "- " + sentence).join("\n");
+        }
+
+        if (mode === "steps") {
+          return selected
+            .map((sentence, index) => `${index + 1}. ${sentence}`)
+            .join("\n");
+        }
+
+        const mainIdea = selected[0] || cleanSource.slice(0, 160);
+        const support = selected.slice(1).join(" ");
+        return `Answer: ${mainIdea}\n\nDetails: ${support || "The available text gives a limited context, so add more training data for a deeper answer."}`;
+      }
+
+      function formatFileSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function mediaSummary(files) {
+        const mediaFiles = Array.from(files).filter((file) =>
+          file.type.startsWith("image/") || file.type.startsWith("video/")
+        );
+        const photos = mediaFiles.filter((file) => file.type.startsWith("image/"));
+        const videos = mediaFiles.filter((file) => file.type.startsWith("video/"));
+        const totalSize = mediaFiles.reduce((sum, file) => sum + file.size, 0);
+
+        return {
+          mediaFiles,
+          photos,
+          videos,
+          totalSize,
+        };
+      }
+
+      function answerMediaQuestion(question, files) {
+        const cleanQuestion = normalize(question).toLowerCase();
+        const summary = mediaSummary(files);
+
+        if (!cleanQuestion) {
+          throw new Error("Type a question about your uploaded photos or videos.");
+        }
+
+        if (!summary.mediaFiles.length) {
+          return "Upload one or more photos/videos first, then ask about names, count, size, type, or how to use them.";
+        }
+
+        const fileList = summary.mediaFiles
+          .map((file, index) => `${index + 1}. ${file.name} (${file.type || "media"}, ${formatFileSize(file.size)})`)
+          .join("\n");
+
+        if (cleanQuestion.includes("name") || cleanQuestion.includes("list") || cleanQuestion.includes("file")) {
+          return `Uploaded files:\n${fileList}`;
+        }
+
+        if (cleanQuestion.includes("size") || cleanQuestion.includes("large") || cleanQuestion.includes("mb")) {
+          return `Total media size: ${formatFileSize(summary.totalSize)}\n\nFiles:\n${fileList}`;
+        }
+
+        if (cleanQuestion.includes("photo") || cleanQuestion.includes("image") || cleanQuestion.includes("video") || cleanQuestion.includes("count")) {
+          return `Media count: ${summary.mediaFiles.length}\nPhotos: ${summary.photos.length}\nVideos: ${summary.videos.length}\nTotal size: ${formatFileSize(summary.totalSize)}`;
+        }
+
+        if (cleanQuestion.includes("detail") || cleanQuestion.includes("about") || cleanQuestion.includes("info")) {
+          return `Media details:\n${fileList}\n\nPhotos: ${summary.photos.length}\nVideos: ${summary.videos.length}\nTotal size: ${formatFileSize(summary.totalSize)}`;
+        }
+
+        return `Based on your uploaded media, I found ${summary.mediaFiles.length} file${summary.mediaFiles.length === 1 ? "" : "s"}: ${summary.photos.length} photo${summary.photos.length === 1 ? "" : "s"} and ${summary.videos.length} video${summary.videos.length === 1 ? "" : "s"}.\n\nFor deeper creative help, type your idea in Photo & Video Generator and press Generate Details.`;
+      }
+
+      function hashText(text) {
+        return Array.from(text).reduce((hash, char) => {
+          return (hash * 31 + char.charCodeAt(0)) >>> 0;
+        }, 7);
+      }
+
+      function visualPalette(prompt, style) {
+        const hash = hashText(prompt + style);
+        const hueOne = hash % 360;
+        const hueTwo = (hueOne + 115) % 360;
+        return {
+          start: `hsl(${hueOne}, 58%, 42%)`,
+          end: `hsl(${hueTwo}, 62%, 48%)`,
+          soft: `hsl(${(hueOne + 35) % 360}, 54%, 88%)`,
+        };
+      }
+
+      function styleDetails(style) {
+        const styles = {
+          cinematic: {
+            lens: "35mm lens, shallow depth of field",
+            lighting: "soft key light, rim light, gentle contrast",
+            motion: "slow push-in with a smooth reveal",
+            mood: "dramatic, polished, premium",
+          },
+          realistic: {
+            lens: "50mm natural perspective",
+            lighting: "balanced daylight with realistic shadows",
+            motion: "steady handheld movement with small natural shifts",
+            mood: "authentic, clear, believable",
+          },
+          product: {
+            lens: "70mm lens, clean product focus",
+            lighting: "large softbox reflections and crisp highlights",
+            motion: "turntable rotation with detail close-ups",
+            mood: "clean, commercial, precise",
+          },
+          social: {
+            lens: "wide mobile framing",
+            lighting: "bright front light with colorful accents",
+            motion: "fast hook, quick cuts, energetic transitions",
+            mood: "bold, catchy, shareable",
+          },
+        };
+        return styles[style];
+      }
+
+      function generateVisualPlan() {
+        const idea = normalize(visualPrompt.value);
+        if (!idea) {
+          throw new Error("Describe the photo or video you want first.");
+        }
+
+        const type = visualType.value;
+        const style = visualStyle.value;
+        const details = styleDetails(style);
+        const palette = visualPalette(idea, style);
+        const wantsPhoto = type === "photo" || type === "both";
+        const wantsVideo = type === "video" || type === "both";
+
+        generatedFrame.style.background = `
+          radial-gradient(circle at 22% 18%, ${palette.soft}, transparent 34%),
+          linear-gradient(135deg, ${palette.start}, ${palette.end})
+        `;
+        generatedFrame.innerHTML = "";
+        const frameLabel = document.createElement("span");
+        frameLabel.textContent = idea;
+        generatedFrame.append(frameLabel);
+
+        storyboardPreview.innerHTML = "";
+        const shots = [
+          ["Opening", `${details.motion}; establish ${idea.toLowerCase()}.`],
+          ["Detail", `Close-up texture, important object, or face with ${details.lens}.`],
+          ["Final", `End on the strongest result, logo space, or clear callout.`],
+        ];
+
+        shots.forEach(([title, copy]) => {
+          const card = document.createElement("div");
+          card.className = "shot-card";
+          const heading = document.createElement("strong");
+          heading.textContent = title;
+          card.append(heading, document.createTextNode(copy));
+          storyboardPreview.append(card);
+        });
+
+        const lines = [
+          "Generated Details",
+          "",
+          `Idea: ${idea}`,
+          `Style: ${style}`,
+          `Mood: ${details.mood}`,
+          `Lighting: ${details.lighting}`,
+          `Camera: ${details.lens}`,
+        ];
+
+        if (wantsPhoto) {
+          lines.push(
+            "",
+            "Photo Prompt:",
+            `${idea}, ${details.mood}, ${details.lighting}, ${details.lens}, high detail, balanced composition, sharp subject, natural colors.`,
+            "",
+            "Photo Details:",
+            "- Main subject should be clear in the first view.",
+            "- Keep background simple enough that the subject stands out.",
+            "- Use negative space for title text if this is for a post or thumbnail."
+          );
+        }
+
+        if (wantsVideo) {
+          lines.push(
+            "",
+            "Video Prompt:",
+            `${idea}, ${details.motion}, ${details.lighting}, ${details.mood}, smooth motion, clean edit, realistic timing.`,
+            "",
+            "Storyboard:",
+            "1. Opening shot: establish the scene and main subject.",
+            "2. Detail shot: show texture, feature, action, or expression.",
+            "3. Ending shot: hold on the strongest frame for 1-2 seconds.",
+            "",
+            "Video Details:",
+            "- Duration: 8-12 seconds.",
+            "- Format: 16:9 for YouTube or 9:16 for Reels/Shorts.",
+            "- Edit pace: match cuts to the most important visual changes."
+          );
+        }
+
+        visualDetails.textContent = lines.join("\n");
+      }
+
+      function clearVisualPlan() {
+        visualPrompt.value = "";
+        visualType.value = "both";
+        visualStyle.value = "cinematic";
+        generatedFrame.removeAttribute("style");
+        generatedFrame.innerHTML = "<span>Generated preview will appear here.</span>";
+        storyboardPreview.innerHTML = "";
+        visualDetails.textContent = "Enter an idea to generate photo prompts, video storyboard, camera notes, lighting, and details.";
+      }
+
+      function clearMedia(resetInput = true) {
+        mediaUrls.forEach((url) => URL.revokeObjectURL(url));
+        mediaUrls = [];
+        mediaPreview.innerHTML = "";
+        if (resetInput) {
+          mediaUpload.value = "";
+        }
+        mediaAskInput.value = "";
+        mediaStatus.textContent = "No media selected yet.";
+      }
+
+      function renderMedia(files) {
+        clearMedia(false);
+        const mediaFiles = Array.from(files).filter((file) =>
+          file.type.startsWith("image/") || file.type.startsWith("video/")
+        );
+
+        if (!mediaFiles.length) {
+          mediaStatus.textContent = "Choose image or video files to preview them here.";
+          return;
+        }
+
+        mediaStatus.textContent = `${mediaFiles.length} file${mediaFiles.length === 1 ? "" : "s"} ready for preview.`;
+
+        mediaFiles.forEach((file) => {
+          const url = URL.createObjectURL(file);
+          mediaUrls.push(url);
+
+          const card = document.createElement("div");
+          card.className = "media-card";
+
+          const preview = document.createElement(file.type.startsWith("image/") ? "img" : "video");
+          preview.src = url;
+          preview.alt = file.name;
+          if (preview.tagName === "VIDEO") {
+            preview.controls = true;
+          }
+
+          const info = document.createElement("div");
+          info.className = "media-info";
+          const name = document.createElement("strong");
+          name.textContent = file.name;
+          const details = document.createTextNode(`${file.type || "media"} - ${formatFileSize(file.size)}`);
+          info.append(name, details);
+
+          card.append(preview, info);
+          mediaPreview.append(card);
+        });
+      }
+
+      function refreshStats() {
+        charCount.textContent = model ? model.characters : normalize(corpusInput.value).length;
+        contextCount.textContent = model ? model.transitions.size : 0;
+        statusText.textContent = model ? "Ready" : "Idle";
+      }
+
+      trainButton.addEventListener("click", () => {
+        try {
+          model = train(corpusInput.value, Number(orderInput.value));
+          refreshStats();
+          result.textContent = "Model trained. Press Generate to create text.";
+        } catch (error) {
+          result.textContent = error.message;
+          statusText.textContent = "Error";
+        }
+      });
+
+      generateButton.addEventListener("click", () => {
+        try {
+          if (!model) {
+            model = train(corpusInput.value, Number(orderInput.value));
+          }
+          refreshStats();
+          result.textContent = generate(Number(lengthInput.value), seedInput.value);
+        } catch (error) {
+          result.textContent = error.message;
+          statusText.textContent = "Error";
+        }
+      });
+
+      seedPreset.addEventListener("change", () => {
+        applySeedPreset(seedPreset.value);
+        result.textContent = seedInput.value
+          ? `Seed set to "${seedInput.value}". Press Generate to create text.`
+          : "Seed cleared. Press Generate to let the model choose its own start.";
+      });
+
+      randomSeedButton.addEventListener("click", () => {
+        seedPreset.value = "random";
+        applySeedPreset("random");
+        result.textContent = `Random seed set to "${seedInput.value}". Press Generate to create text.`;
+      });
+
+      clearSeedButton.addEventListener("click", () => {
+        seedPreset.value = "empty";
+        seedInput.value = "";
+        result.textContent = "Seed cleared. Press Generate to let the model choose its own start.";
+      });
+
+      calculateButton.addEventListener("click", () => {
+        try {
+          const calculation = evaluateExpression(calculationInput.value, stepCalculation.checked);
+          if (stepCalculation.checked) {
+            const lines = calculation.steps.length
+              ? calculation.steps.map((step, index) => `${index + 1}. ${step}`)
+              : ["1. No extra simplification was needed."];
+            calculationResult.textContent = [
+              "Step by step:",
+              ...lines,
+              `Final answer: ${formatNumber(calculation.value)}`
+            ].join("\n");
+          } else {
+            const value = calculation;
+            calculationResult.textContent = `${calculationInput.value} = ${formatNumber(value)}`;
+          }
+        } catch (error) {
+          calculationResult.textContent = error.message;
+        }
+      });
+
+      clearCalculationButton.addEventListener("click", () => {
+        calculationInput.value = "";
+        stepCalculation.checked = false;
+        calculationResult.textContent = "Type a calculation with +, -, *, /, %, powers, parentheses, sqrt(), abs(), round(), min(), or max().";
+      });
+
+      calculatorButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const action = button.dataset.calcAction;
+
+          if (action === "equals") {
+            calculateButton.click();
+            return;
+          }
+
+          if (action === "backspace") {
+            backspaceCalculation();
+            return;
+          }
+
+          if (action === "clear-entry") {
+            calculationInput.value = "";
+            calculationInput.focus();
+            return;
+          }
+
+          insertCalculationToken(button.dataset.calcToken);
+        });
+      });
+
+      answerButton.addEventListener("click", () => {
+        try {
+          const source = questionAnswerSource(qaSource.value);
+          answerResult.textContent = generateQuestionAnswer(questionInput.value, source, qaStyle.value);
+        } catch (error) {
+          answerResult.textContent = error.message;
+        }
+      });
+
+      questionInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          answerButton.click();
+        }
+      });
+
+      mediaUpload.addEventListener("change", () => {
+        renderMedia(mediaUpload.files);
+      });
+
+      mediaAskButton.addEventListener("click", () => {
+        try {
+          mediaStatus.textContent = answerMediaQuestion(mediaAskInput.value, mediaUpload.files);
+        } catch (error) {
+          mediaStatus.textContent = error.message;
+        }
+      });
+
+      mediaAskInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          mediaAskButton.click();
+        }
+      });
+
+      clearMediaButton.addEventListener("click", () => {
+        clearMedia();
+      });
+
+      generateVisualButton.addEventListener("click", () => {
+        try {
+          generateVisualPlan();
+        } catch (error) {
+          visualDetails.textContent = error.message;
+        }
+      });
+
+      clearVisualButton.addEventListener("click", clearVisualPlan);
+
+      corpusInput.addEventListener("input", refreshStats);
+      refreshStats();
+    </script>
+  </body>
+</html>
